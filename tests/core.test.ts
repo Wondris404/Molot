@@ -411,3 +411,57 @@ test("remaining time is never negative and dates avoid daylight-saving errors", 
   assert.equal(weekStart("2026-09-09"), "2026-09-07");
   assert.equal(weightedAverage([]), null);
 });
+
+test("chart timelines aggregate mixed subjects and keep ascending dates", () => {
+  const early = "2026-09-01";
+  const late = "2026-09-10";
+  const session: Snapshot["sessions"][number] = {
+    id: "session",
+    createdAt: "",
+    subjectId: "math",
+    testId: null,
+    date: early,
+    startTime: "",
+    minutes: 25,
+    topic: "",
+    note: "",
+  };
+  const error: Snapshot["errors"][number] = {
+    id: "error",
+    createdAt: "",
+    subjectId: "math",
+    testId: null,
+    materialId: null,
+    date: early,
+    question: "",
+    topic: "",
+    subtopic: "",
+    answer: "",
+    isCorrect: true,
+    errorType: "other",
+    note: "",
+  };
+  const charts = chartData({
+    ...empty,
+    sessions: [
+      { ...session, id: "s1", date: late },
+      { ...session, id: "s2" },
+      { ...session, id: "s3", subjectId: "history", minutes: 10 },
+    ],
+    errors: [
+      { ...error, id: "e1", date: late, isCorrect: false },
+      { ...error, id: "e2" },
+      { ...error, id: "e3", subjectId: "history", isCorrect: false },
+    ],
+  });
+  assert.deepEqual(charts.studyTime, [
+    { name: early, minutes: 35 },
+    { name: late, minutes: 25 },
+  ]);
+  assert.deepEqual(charts.successTime, [
+    { name: early, success: 50 },
+    { name: late, success: 0 },
+  ]);
+  assert.deepEqual(chartData(empty).studyTime, []);
+  assert.deepEqual(chartData(empty).successTime, []);
+});

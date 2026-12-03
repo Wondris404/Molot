@@ -60,15 +60,13 @@ export function chartData(data: Snapshot) {
       answerCount: errors.length,
     };
   });
-  const studyDates = [
-    ...new Set(data.sessions.map((session) => session.date)),
-  ].sort();
-  const studyTime = studyDates.map((date) => ({
-    name: date,
-    minutes: data.sessions
-      .filter((session) => session.date === date)
-      .reduce((sum, s) => sum + s.minutes, 0),
-  }));
+  const studyMinutes = new Map<string, number>();
+  for (const { date, minutes } of data.sessions) {
+    studyMinutes.set(date, (studyMinutes.get(date) ?? 0) + minutes);
+  }
+  const studyTime = [...studyMinutes]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([name, minutes]) => ({ name, minutes }));
   const errorsByTopic = topicStats(data).map((topic) => ({
     name: `${topic.name} · ${data.subjects.find((s) => s.id === topic.subjectId)?.name ?? ""}`,
     mistakes: topic.mistakes,
@@ -84,18 +82,19 @@ export function chartData(data: Snapshot) {
       ).length,
     }))
     .filter((item) => item.mistakes > 0);
-  const successDates = [
-    ...new Set(data.errors.map((error) => error.date)),
-  ].sort();
-  const successTime = successDates.map((date) => {
-    const entries = data.errors.filter((error) => error.date === date);
-    return {
-      name: date,
-      success:
-        (entries.filter((error) => error.isCorrect).length / entries.length) *
-        100,
-    };
-  });
+  const answersByDate = new Map<string, { total: number; correct: number }>();
+  for (const { date, isCorrect } of data.errors) {
+    const counts = answersByDate.get(date) ?? { total: 0, correct: 0 };
+    counts.total++;
+    if (isCorrect) counts.correct++;
+    answersByDate.set(date, counts);
+  }
+  const successTime = [...answersByDate]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([name, { total, correct }]) => ({
+      name,
+      success: (correct / total) * 100,
+    }));
   return {
     gradeTrend: cumulativeGrades(data),
     gradesBySubject: subjectRows.filter((row) => row.gradeCount),
