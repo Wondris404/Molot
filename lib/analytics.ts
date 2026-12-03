@@ -17,15 +17,18 @@ export function currentReadiness(
   data: Snapshot,
   testId: string,
 ): number | null {
-  return (
-    [...data.readiness]
-      .filter((entry) => entry.testId === testId)
-      .sort(
-        (a, b) =>
-          b.recordedAt.localeCompare(a.recordedAt) ||
-          b.createdAt.localeCompare(a.createdAt),
-      )[0]?.percent ?? null
-  );
+  let latest: Snapshot["readiness"][number] | undefined;
+  for (const entry of data.readiness) {
+    if (entry.testId !== testId) continue;
+    if (
+      !latest ||
+      (entry.recordedAt.localeCompare(latest.recordedAt) ||
+        entry.createdAt.localeCompare(latest.createdAt)) > 0
+    ) {
+      latest = entry;
+    }
+  }
+  return latest?.percent ?? null;
 }
 export function studiedMinutes(data: Snapshot, testId: string): number {
   return data.sessions
