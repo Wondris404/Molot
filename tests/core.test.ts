@@ -411,3 +411,25 @@ test("remaining time is never negative and dates avoid daylight-saving errors", 
   assert.equal(weekStart("2026-09-09"), "2026-09-07");
   assert.equal(weightedAverage([]), null);
 });
+
+test("readiness selection preserves stable ties and zero values", () => {
+  const base = {
+    testId: "test",
+    note: "",
+    recordedAt: "2026-09-10T12:00:00Z",
+    createdAt: "2026-09-10T12:00:00Z",
+  };
+  const readiness = [
+    { ...base, id: "older", percent: 40, recordedAt: "2026-09-09T12:00:00Z" },
+    { ...base, id: "first", percent: 0 },
+    { ...base, id: "tie", percent: 80 },
+    { ...base, id: "other", testId: "other", percent: 100 },
+    { ...base, id: "earlier-created", percent: 90, createdAt: "2026-09-10T11:00:00Z" },
+  ];
+  const snapshot = { readiness } as Snapshot;
+  const before = structuredClone(readiness);
+  assert.equal(currentReadiness(snapshot, "test"), 0);
+  assert.equal(currentReadiness(snapshot, "other"), 100);
+  assert.equal(currentReadiness(snapshot, "missing"), null);
+  assert.deepEqual(readiness, before);
+});
